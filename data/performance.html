@@ -128,7 +128,9 @@
                 Carregando histórico do sensor...
             </p>
             <p id="doorCurrentState" class="sensor-current-state"></p>
-            <div class="sensor-chart-wrap">
+            <div class="nfc-history-totals"><span>Registros de porta aberta: <strong id="doorOpenCount">--</strong></span><span>Registros de porta fechada: <strong id="doorClosedCount">--</strong></span></div>
+            <label for="doorZoom">Período exibido</label> <select id="doorZoom"><option value="86400">24 horas</option><option value="3600">1 hora</option><option value="900">15 minutos</option><option value="300">5 minutos</option></select>
+            <div class="sensor-chart-wrap nfc-chart-frame"><div id="doorTooltip" hidden></div>
                 <canvas
                     id="doorHistoryChart"
                     width="960"

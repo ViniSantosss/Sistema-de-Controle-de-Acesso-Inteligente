@@ -675,106 +675,64 @@ if (doorHistoryCanvas) {
     const doorCurrentState = document.getElementById("doorCurrentState");
     let doorHistoryData = null;
 
+    const zoom = document.getElementById("doorZoom");
+    const tooltip = document.getElementById("doorTooltip");
+    let pontosVisiveis = [];
     function desenharHistoricoPorta() {
-        if (!doorHistoryData || !doorHistoryData.horarioConfiavel) {
-            return;
+        tooltip.hidden = true;
+        pontosVisiveis = [];
+        if (!doorHistoryData || !doorHistoryData.horarioConfiavel) return;
+        const c = doorHistoryCanvas.getContext("2d");
+        const w = doorHistoryCanvas.clientWidth, h = doorHistoryCanvas.clientHeight;
+        if (!c || w < 100 || h < 100) return;
+        const dpr = window.devicePixelRatio || 1;
+        doorHistoryCanvas.width = w*dpr; doorHistoryCanvas.height = h*dpr;
+        c.scale(dpr,dpr);
+        const fim = doorHistoryData.agora, periodo = Number(zoom.value), inicio = fim-periodo;
+        const eventos = doorHistoryData.eventos.filter(e => Number.isFinite(e.timestamp) && e.timestamp <= fim && typeof e.portaAberta === "boolean").sort((a,b)=>a.timestamp-b.timestamp);
+        const anterior = eventos.filter(e=>e.timestamp<=inicio).pop();
+        const recentes = eventos.filter(e=>e.timestamp>inicio);
+        const x = t=>64+(t-inicio)/periodo*(w-94);
+        const y = aberta=>aberta?36:h-62;
+        const cor = aberta=>aberta?"#a93632":"#278a70";
+        c.font="12px sans-serif"; c.textBaseline="middle";
+        for(const aberta of [true,false]){
+            c.strokeStyle="#dce9e7"; c.lineWidth=1; c.beginPath(); c.moveTo(64,y(aberta)); c.lineTo(w-30,y(aberta)); c.stroke();
+            c.fillStyle="#71858a"; c.textAlign="right"; c.fillText(aberta?"Aberta":"Fechada",56,y(aberta));
         }
-
-        const contexto = doorHistoryCanvas.getContext("2d");
-        const largura = doorHistoryCanvas.clientWidth;
-        const altura = doorHistoryCanvas.clientHeight;
-        if (!contexto || largura === 0 || altura === 0) {
-            return;
+        const divisoes=w<450?3:4;
+        for(let i=0;i<=divisoes;i++){
+            const t=inicio+periodo*i/divisoes, px=x(t);
+            c.strokeStyle="#dce9e7"; c.beginPath(); c.moveTo(px,24); c.lineTo(px,h-48); c.stroke();
+            c.fillStyle="#71858a"; c.textAlign="center"; c.fillText(new Date(t*1000).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit",timeZone:"America/Sao_Paulo"}),px,h-24);
         }
-
-        const escala = window.devicePixelRatio || 1;
-        doorHistoryCanvas.width = largura * escala;
-        doorHistoryCanvas.height = altura * escala;
-        contexto.scale(escala, escala);
-        contexto.clearRect(0, 0, largura, altura);
-
-        const margem = { esquerda: 58, direita: 14, superior: 12, inferior: 34 };
-        const graficoLargura = largura - margem.esquerda - margem.direita;
-        const graficoAltura = altura - margem.superior - margem.inferior;
-        const agora = doorHistoryData.agora;
-        const inicio = agora - 24 * 60 * 60;
-        const eventos = doorHistoryData.eventos
-            .filter(evento =>
-                Number.isFinite(evento.timestamp) &&
-                typeof evento.portaAberta === "boolean"
-            )
-            .sort((a, b) => a.timestamp - b.timestamp);
-        const anteriores = eventos.filter(evento => evento.timestamp <= inicio);
-        const recentes = eventos.filter(evento => evento.timestamp > inicio);
-        const estadoInicial = anteriores.length
-            ? anteriores[anteriores.length - 1]
-            : null;
-        const yEstado = aberta =>
-            margem.superior + (aberta ? 0 : graficoAltura);
-        const xTempo = timestamp =>
-            margem.esquerda +
-            ((timestamp - inicio) / (24 * 60 * 60)) * graficoLargura;
-
-        contexto.font = "12px sans-serif";
-        contexto.textBaseline = "middle";
-        contexto.fillStyle = "#71858a";
-        contexto.strokeStyle = "#dce9e7";
-        contexto.lineWidth = 1;
-
-        [true, false].forEach(aberta => {
-            const y = yEstado(aberta);
-            contexto.beginPath();
-            contexto.moveTo(margem.esquerda, y);
-            contexto.lineTo(largura - margem.direita, y);
-            contexto.stroke();
-            contexto.textAlign = "right";
-            contexto.fillText(aberta ? "Aberta" : "Fechada", margem.esquerda - 9, y);
-        });
-
-        contexto.textAlign = "center";
-        contexto.textBaseline = "top";
-        for (let hora = 0; hora <= 24; hora += 6) {
-            const x = margem.esquerda + (hora / 24) * graficoLargura;
-            const instante = new Date((inicio + hora * 60 * 60) * 1000);
-            const rotulo = instante.toLocaleTimeString("pt-BR", {
-                hour: "2-digit",
-                minute: "2-digit",
-                timeZone: "America/Sao_Paulo"
-            });
-            contexto.beginPath();
-            contexto.moveTo(x, margem.superior);
-            contexto.lineTo(x, altura - margem.inferior);
-            contexto.stroke();
-            contexto.fillText(rotulo, x, altura - margem.inferior + 8);
+        const pontos=anterior?[{timestamp:inicio,portaAberta:anterior.portaAberta},...recentes]:recentes;
+        for(let i=0;i<pontos.length;i++){
+            const p=pontos[i], proximo=pontos[i+1], ate=proximo?proximo.timestamp:fim;
+            c.strokeStyle=cor(p.portaAberta); c.lineWidth=3; c.beginPath(); c.moveTo(x(p.timestamp),y(p.portaAberta)); c.lineTo(x(ate),y(p.portaAberta)); c.stroke();
+            if(proximo){c.strokeStyle="#9aafad";c.lineWidth=1.5;c.beginPath();c.moveTo(x(ate),y(p.portaAberta));c.lineTo(x(ate),y(proximo.portaAberta));c.stroke();}
         }
-
-        const pontos = [];
-        if (estadoInicial) {
-            pontos.push({ timestamp: inicio, portaAberta: estadoInicial.portaAberta });
+        for(const p of recentes){
+            const px=x(p.timestamp),py=y(p.portaAberta);
+            c.fillStyle=cor(p.portaAberta);c.beginPath();c.arc(px,py,4,0,Math.PI*2);c.fill();
+            pontosVisiveis.push({x:px,y:py,p});
         }
-        pontos.push(...recentes);
-
-        if (pontos.length === 0) {
-            return;
-        }
-
-        contexto.strokeStyle = "#278a70";
-        contexto.lineWidth = 3;
-        contexto.lineJoin = "round";
-        contexto.beginPath();
-        let anterior = pontos[0];
-        contexto.moveTo(xTempo(anterior.timestamp), yEstado(anterior.portaAberta));
-
-        for (let i = 1; i < pontos.length; i++) {
-            const atual = pontos[i];
-            contexto.lineTo(xTempo(atual.timestamp), yEstado(anterior.portaAberta));
-            contexto.lineTo(xTempo(atual.timestamp), yEstado(atual.portaAberta));
-            anterior = atual;
-        }
-
-        contexto.lineTo(xTempo(agora), yEstado(anterior.portaAberta));
-        contexto.stroke();
+        document.getElementById("doorOpenCount").textContent=recentes.filter(e=>e.portaAberta).length;
+        document.getElementById("doorClosedCount").textContent=recentes.filter(e=>!e.portaAberta).length;
     }
+    function mostrarPonto(e){
+        const r=doorHistoryCanvas.getBoundingClientRect(), x=e.clientX-r.left,y=e.clientY-r.top;
+        const perto=pontosVisiveis.map(p=>({...p,d:Math.hypot(p.x-x,p.y-y)})).sort((a,b)=>a.d-b.d)[0];
+        if(!perto||perto.d>18){tooltip.hidden=true;return;}
+        tooltip.textContent="Porta "+(perto.p.portaAberta?"aberta":"fechada")+" • "+new Date(perto.p.timestamp*1000).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"});
+        tooltip.hidden=false;
+        tooltip.style.left=Math.max(0,Math.min(x+12,r.width-tooltip.offsetWidth))+"px";
+        tooltip.style.top=Math.max(0,y-45)+"px";
+    }
+    zoom.addEventListener("change",desenharHistoricoPorta);
+    doorHistoryCanvas.addEventListener("pointermove",mostrarPonto);
+    doorHistoryCanvas.addEventListener("pointerdown",mostrarPonto);
+    doorHistoryCanvas.addEventListener("pointerleave",()=>tooltip.hidden=true);
 
     async function carregarHistoricoPorta() {
         try {
