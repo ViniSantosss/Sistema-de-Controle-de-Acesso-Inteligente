@@ -216,9 +216,9 @@ async function carregarUsuarios() {
                 <button
                     type="button"
                     class="button-key"
-                    onclick="atribuirChaveNFC(${usuario.id})"
+                    onclick="atribuirChaveNFC(${usuario.id}, ${Boolean(usuario.credencialNfc)})"
                 >
-                    Atribuir chave
+                    ${usuario.credencialNfc ? "Alterar chave" : "Atribuir chave"}
                 </button>
 
                 <button
@@ -287,36 +287,66 @@ async function editarUsuario(id) {
     }
 }
 
-async function atribuirChaveNFC(id) {
-
+let vinculacaoEmCurso = false;
+async function atribuirChaveNFC(id, substituir) {
+    if (vinculacaoEmCurso) return;
+    vinculacaoEmCurso = true;
+    const painel = document.getElementById("nfcFeedback");
+    const mensagem = document.getElementById("nfcFeedbackMessage");
+    const confirmar = document.getElementById("nfcConfirmar");
+    const cancelar = document.getElementById("nfcCancelar");
+    painel.hidden = false;
+    painel.dataset.estado = "waiting";
+    painel.scrollIntoView({block: "nearest", behavior: "smooth"});
     try {
-
-        const resposta = await fetchAdministrativo(
-            `/api/usuarios/aguardar-chave?id=${id}`,
-            {
-                method: "POST"
-            }
-        );
-
-        const dados = await resposta.json();
-
-        if (!resposta.ok) {
-            alert(dados.erro);
-            return;
+        if (substituir) {
+            mensagem.textContent = "Deseja alterar o cartão registrado? A chave anterior só será substituída após uma leitura válida.";
+            confirmar.hidden = cancelar.hidden = false;
+            const aceitou = await new Promise(resolve => {
+                confirmar.onclick = () => resolve(true);
+                cancelar.onclick = () => resolve(false);
+            });
+            confirmar.hidden = cancelar.hidden = true;
+            if (!aceitou) { painel.hidden = true; return; }
         }
-
-        alert(dados.mensagem);
-
+        mensagem.textContent = "Iniciando leitura NFC...";
+        const resposta = await fetchAdministrativo(`/api/usuarios/aguardar-chave?id=${id}&substituir=${substituir ? 1 : 0}`, {method: "POST", signal: AbortSignal.timeout(8000)});
+        const dados = await resposta.json();
+        if (!resposta.ok) throw new Error(dados.erro || "Falha ao iniciar leitura.");
+        const limite = Date.now() + 45000;
+        while (Date.now() < limite) {
+            try {
+                const r = await fetchAdministrativo("/api/usuarios/aguardar-chave", {cache: "no-store", signal: AbortSignal.timeout(4000)});
+                if (!r.ok) throw new Error("Falha na consulta.");
+                const status = await r.json();
+                if (status.operacao !== dados.operacao) {
+                    mensagem.textContent = "Outra operação NFC foi iniciada.";
+                    painel.dataset.estado = "error";
+                    return;
+                }
+                if (status.estado === "waiting") {
+                    mensagem.textContent = `Aproxime o cartão do leitor. Restam ${Math.max(0, status.segundos)} segundos.`;
+                } else {
+                    const textos = {success: "Cartão vinculado com sucesso!", duplicate: "Este cartão já pertence a outro usuário.", timeout: "Tempo esgotado. Nenhum cartão foi registrado.", cancelled: "Vinculação interrompida.", error: "Não foi possível salvar o cartão."};
+                    mensagem.textContent = textos[status.estado] || "Operação encerrada sem confirmação.";
+                    painel.dataset.estado = status.estado === "success" ? "success" : "error";
+                    await carregarUsuarios();
+                    return;
+                }
+            } catch (erro) {
+                mensagem.textContent = "Aguardando comunicação com o ESP32...";
+            }
+            await new Promise(resolve => setTimeout(resolve, 1000));
+        }
+        throw new Error("Não foi possível confirmar o resultado. Atualize a lista de usuários.");
     } catch (erro) {
-
-        console.error(
-            "Erro ao iniciar atribuição da chave NFC:",
-            erro
-        );
-
+        painel.dataset.estado = "error";
+        mensagem.textContent = erro.message;
+    } finally {
+        confirmar.hidden = cancelar.hidden = true;
+        vinculacaoEmCurso = false;
     }
 }
-
 
 async function desativarUsuario(id) {
     try {

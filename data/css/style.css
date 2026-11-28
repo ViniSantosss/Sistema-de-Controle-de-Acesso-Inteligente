@@ -814,3 +814,11 @@ h2 { margin-bottom: 0; font-size: 19px; font-weight: 620; }
 @media (max-width: 480px) {
     .users-page .user-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+.nfc-feedback { padding: 14px; margin: 12px 0; border: 1px solid #c9ded9; border-radius: 9px; background: #f5faf9; }
+.nfc-feedback[hidden], .nfc-feedback button[hidden] { display: none; }
+.nfc-feedback p { margin: 0; color: #24594e; }
+.nfc-feedback[data-estado="error"] { background: #fff2f1; border-color: #edc6c3; }
+.nfc-feedback[data-estado="error"] p { color: #a93632; }
+.nfc-feedback[data-estado="success"] { background: #e5f5ed; }
+.nfc-feedback button { margin: 10px 6px 0 0; }

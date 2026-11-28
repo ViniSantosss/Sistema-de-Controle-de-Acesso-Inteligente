@@ -45,6 +45,8 @@ static std::mutex mutexUsuarios;
 static constexpr int64_t PRAZO_VINCULACAO_NFC_US = 30000000;
 static int usuarioAguardandoChave = -1;
 static int64_t vinculacaoExpiraEm = 0;
+static uint32_t vinculacaoId = 0;
+static const char* estadoVinculacao = "idle";
 
 static bool estaAguardandoChaveNFC() {
     return usuarioAguardandoChave != -1 && esp_timer_get_time() < vinculacaoExpiraEm;
@@ -145,7 +147,9 @@ ResultadoLeituraNFC processarLeituraNFC(
 ) {
     const std::lock_guard<std::mutex> acesso(mutexUsuarios);
     if (estaAguardandoChaveNFC()) {
-        return vincularChaveNFC(uid, nomeUsuario);
+        const auto resultado = vincularChaveNFC(uid, nomeUsuario);
+        estadoVinculacao = resultado == ResultadoLeituraNFC::CHAVE_VINCULADA ? "success" : resultado == ResultadoLeituraNFC::CHAVE_JA_CADASTRADA ? "duplicate" : "error";
+        return resultado;
     }
 
     const ResultadoLeituraNFC resultado =
@@ -400,6 +404,7 @@ void configurarRotasUsuarios(WebServer& server) {
                 }
 
                 if (usuarioAguardandoChave == id) {
+                    estadoVinculacao = "cancelled";
                     usuarioAguardandoChave = -1;
                 }
 
@@ -469,6 +474,7 @@ void configurarRotasUsuarios(WebServer& server) {
 
                 usuarios[quantidadeUsuarios] = {};
                 if (usuarioAguardandoChave == id) {
+                    estadoVinculacao = "cancelled";
                     usuarioAguardandoChave = -1;
                 }
 
@@ -524,22 +530,27 @@ void configurarRotasUsuarios(WebServer& server) {
                     return;
                 }
 
-                if (usuarioAguardandoChave != id && estaAguardandoChaveNFC()) {
+                if (estaAguardandoChaveNFC()) {
                     acesso.unlock();
                     server.send(409, "application/json",
                                 "{\"erro\":\"Ja existe outra vinculacao NFC em andamento\"}");
                     return;
                 }
 
+                if (!usuarios[i].credencialNFC.isEmpty() && server.arg("substituir") != "1") {
+                    acesso.unlock();
+                    server.send(409, "application/json", "{\"erro\":\"Confirme a substituicao da chave existente.\"}");
+                    return;
+                }
                 usuarioAguardandoChave = id;
+                estadoVinculacao = "waiting";
+                const uint32_t operacao = ++vinculacaoId;
                 vinculacaoExpiraEm = esp_timer_get_time() + PRAZO_VINCULACAO_NFC_US;
                 acesso.unlock();
 
-                server.send(
-                    200,
-                    "application/json",
-                    "{\"mensagem\":\"Aproxime a chave NFC do leitor em ate 30 segundos\"}"
-                );
+                JsonDocument doc;
+                doc["operacao"] = operacao;
+                server.send(200, "application/json", respostaJson(doc));
 
                 return;
             }
@@ -552,4 +563,21 @@ void configurarRotasUsuarios(WebServer& server) {
             "{\"erro\":\"Usuario nao encontrado\"}"
         );
     });
+    server.on("/api/usuarios/aguardar-chave", HTTP_GET, [&server]() {
+        if (!exigirSessaoAdministrativa(server)) return;
+        JsonDocument doc;
+        {
+            const std::lock_guard<std::mutex> acesso(mutexUsuarios);
+            if (String(estadoVinculacao) == "waiting" && !estaAguardandoChaveNFC()) {
+                estadoVinculacao = "timeout";
+                usuarioAguardandoChave = -1;
+            }
+            doc["operacao"] = vinculacaoId;
+            doc["estado"] = estadoVinculacao;
+            doc["segundos"] = estaAguardandoChaveNFC() ? (vinculacaoExpiraEm - esp_timer_get_time() + 999999) / 1000000 : 0;
+        }
+        server.sendHeader("Cache-Control", "no-store");
+        server.send(200, "application/json", respostaJson(doc));
+    });
+
 }
