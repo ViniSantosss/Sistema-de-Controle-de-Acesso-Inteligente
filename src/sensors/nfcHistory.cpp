@@ -8,7 +8,7 @@
 namespace {
 constexpr size_t LIMITE = 1024;
 constexpr int64_t JANELA = 86400;
-struct Evento { int64_t timestamp; uint8_t tipo; };
+struct Evento { int64_t timestamp; uint8_t tipo; char nome[64]; };
 Evento eventos[LIMITE];
 size_t total = 0;
 QueueHandle_t fila = nullptr;
@@ -25,29 +25,40 @@ void adicionar(Evento e) {
     eventos[total++] = e;
 }
 bool salvar() {
-    File f = LittleFS.open("/historico_nfc.tmp", "w");
+    File f = LittleFS.open("/historico_nfc_v2.tmp", "w");
     if (!f) return false;
     bool ok = f.write(reinterpret_cast<const uint8_t*>(&incompletoAte), sizeof(incompletoAte)) == sizeof(incompletoAte);
     ok = ok && f.write(reinterpret_cast<const uint8_t*>(eventos), total * sizeof(Evento)) == total * sizeof(Evento);
     f.close();
-    return ok && LittleFS.rename("/historico_nfc.tmp", "/historico_nfc.bin");
+    return ok && LittleFS.rename("/historico_nfc_v2.tmp", "/historico_nfc_v2.bin");
 }
 }
 void inicializarHistoricoNFC() {
     fila = xQueueCreate(32, sizeof(Evento));
     if (!fila) return;
-    if (LittleFS.exists("/historico_nfc.bin")) {
-        File f = LittleFS.open("/historico_nfc.bin", "r");
+    if (LittleFS.exists("/historico_nfc_v2.bin")) {
+        File f = LittleFS.open("/historico_nfc_v2.bin", "r");
         if (!f || f.read(reinterpret_cast<uint8_t*>(&incompletoAte), sizeof(incompletoAte)) != sizeof(incompletoAte)) return;
         Evento e;
         while (f.read(reinterpret_cast<uint8_t*>(&e), sizeof(e)) == sizeof(e)) {
             if (e.timestamp > 0 && e.tipo <= 5) adicionar(e);
         }
         f.close();
+    } else if (LittleFS.exists("/historico_nfc.bin")) {
+        struct EventoAntigo { int64_t timestamp; uint8_t tipo; };
+        File f = LittleFS.open("/historico_nfc.bin", "r");
+        if (f && f.read(reinterpret_cast<uint8_t*>(&incompletoAte), sizeof(incompletoAte)) == sizeof(incompletoAte)) {
+            EventoAntigo antigo;
+            while (f.read(reinterpret_cast<uint8_t*>(&antigo), sizeof(antigo)) == sizeof(antigo)) {
+                if (antigo.timestamp > 0 && antigo.tipo <= 5) { Evento novo = {antigo.timestamp, antigo.tipo, {0}}; adicionar(novo); }
+            }
+            pendente = true;
+        }
+        f.close();
     }
     disponivel = true;
 }
-void registrarEventoNFC(ResultadoLeituraNFC resultado) {
+void registrarEventoNFC(ResultadoLeituraNFC resultado, const String& nomeUsuario) {
     uint8_t tipo;
     switch (resultado) {
         case ResultadoLeituraNFC::CHAVE_VINCULADA: tipo = 0; break;
@@ -60,6 +71,7 @@ void registrarEventoNFC(ResultadoLeituraNFC resultado) {
     }
     if (!disponivel || !horarioSistemaConfiavel()) { perda = true; return; }
     Evento e = {static_cast<int64_t>(time(nullptr)), tipo};
+    snprintf(e.nome, sizeof(e.nome), "%s", nomeUsuario.c_str());
     if (xQueueSend(fila, &e, 0) != pdTRUE) perda = true;
 }
 void processarHistoricoNFCPendente() {
@@ -92,7 +104,7 @@ String obterHistoricoNFCJson() {
         for (size_t i=0;i<total;i++) {
             if (eventos[i].timestamp < agora-JANELA || eventos[i].timestamp > agora) continue;
             JsonArray item = lista.add<JsonArray>();
-            item.add(eventos[i].timestamp); item.add(eventos[i].tipo);
+            item.add(eventos[i].timestamp); item.add(eventos[i].tipo); item.add(eventos[i].nome);
         }
     }
     String resposta; serializeJson(doc,resposta); return resposta;

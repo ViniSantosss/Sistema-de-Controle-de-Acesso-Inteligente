@@ -1080,43 +1080,34 @@ if (sensorConfigForm) {
 }
 
 (() => {
-    const canvas = document.getElementById("nfcHistoryChart");
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    const msg = document.getElementById("nfcHistoryMessage");
-    const detail = document.getElementById("nfcPointDetail");
-    const motivos = ["Chave vinculada", "Acesso permitido", "Cartão não identificado", "Cartão expirado", "Usuário desativado", "Validade não verificável"];
-    const cores = ["#3979b7", "#278a70", "#b83c39"];
-    let pontos = [], ocupado = false;
-    function selecionar(p) {
-        detail.textContent = new Date(p.timestamp*1000).toLocaleString("pt-BR") + " — " + motivos[p.tipo];
-    }
-    canvas.addEventListener("click", e => {
-        const rect = canvas.getBoundingClientRect();
-        const x = (e.clientX-rect.left)*canvas.width/rect.width, y = (e.clientY-rect.top)*canvas.height/rect.height;
-        const p = pontos.reduce((melhor,p) => Math.hypot(p.x-x,p.y-y)<Math.hypot(melhor.x-x,melhor.y-y)?p:melhor,{x:Infinity,y:Infinity});
-        if (p.timestamp && Math.hypot(p.x-x,p.y-y)<24) selecionar(p);
-    });
-    async function atualizar() {
-        if (ocupado) return;
-        ocupado = true;
-        try {
-            const r = await fetchAdministrativo("/api/historico-nfc",{cache:"no-store",signal:AbortSignal.timeout(8000)});
-            if (!r.ok) throw Error();
-            const d = await r.json();
-            if (!d.disponivel || !d.horarioConfiavel) { msg.textContent = "Histórico indisponível ou relógio não sincronizado."; return; }
-            msg.textContent = (d.completo ? "Eventos registrados nas últimas 24 horas." : "Histórico parcial: alguns eventos não puderam ser registrados.") + (d.persistido ? "" : " Gravação pendente.");
-            const W=canvas.width,H=canvas.height,L=160,R=W-20;
-            ctx.clearRect(0,0,W,H); ctx.font="14px sans-serif"; pontos=[];
-            const nomes=["Chaves vinculadas","Acessos permitidos","Acessos bloqueados"], totais=[0,0,0];
-            for(let k=0;k<3;k++){const y=45+k*70;ctx.fillStyle=cores[k];ctx.fillText(nomes[k],8,y+5);ctx.strokeStyle="#c9ded9";ctx.beginPath();ctx.moveTo(L,y);ctx.lineTo(R,y);ctx.stroke();}
-            for(let k=0;k<=6;k++){const x=L+(R-L)*k/6;ctx.fillStyle="#536e72";ctx.textAlign=k===0?"left":k===6?"right":"center";ctx.fillText(new Date((d.agora-86400+k*14400)*1000).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}),x,H-12);}ctx.textAlign="left";
-            const bloqueios=document.getElementById("nfcBlockedDetails"); bloqueios.replaceChildren();
-            for(const [timestamp,tipo] of d.eventos){const k=Math.min(tipo,2),x=L+(R-L)*(timestamp-d.agora+86400)/86400,y=45+k*70;totais[k]++;ctx.fillStyle=cores[k];ctx.beginPath();ctx.arc(x,y,5,0,Math.PI*2);ctx.fill();pontos.push({x,y,timestamp,tipo});}
-            ["nfcLinked","nfcAllowed","nfcDenied"].forEach((id,k)=>document.getElementById(id).textContent=totais[k]);
-            const lista=document.createElement("details"), titulo=document.createElement("summary");titulo.textContent="Motivos dos bloqueios ("+totais[2]+")";lista.append(titulo);
-            for(const p of pontos.filter(p=>p.tipo>=2).reverse()){const linha=document.createElement("p");linha.textContent=new Date(p.timestamp*1000).toLocaleString("pt-BR")+" — "+motivos[p.tipo];lista.append(linha);}bloqueios.append(lista);
-        } catch(e) {msg.textContent="Não foi possível consultar o histórico NFC.";} finally {ocupado=false;}
-    }
-    atualizar();setInterval(atualizar,15000);
+ const canvas=document.getElementById("nfcHistoryChart"); if(!canvas)return;
+ const ctx=canvas.getContext("2d"), tip=document.getElementById("nfcTooltip"), zoom=document.getElementById("nfcZoom"), msg=document.getElementById("nfcHistoryMessage");
+ const motivos=["Chave vinculada","Acesso permitido","Cartão não identificado","Cartão expirado","Usuário desativado","Validade não verificável"], cores=["#3979b7","#278a70","#b83c39"];
+ let dados=null,pontos=[],ocupado=false;
+ function mostrar(ev){
+ const rect=canvas.getBoundingClientRect(),x=(ev.clientX-rect.left)*canvas.width/rect.width,y=(ev.clientY-rect.top)*canvas.height/rect.height;
+ let p=pontos.reduce((a,b)=>Math.hypot(b.x-x,b.y-y)<Math.hypot(a.x-x,a.y-y)?b:a,{x:Infinity,y:Infinity});
+ if(Math.hypot(p.x-x,p.y-y)>18){tip.hidden=true;return;}
+ tip.replaceChildren();
+ const linhas=["Usuário: "+(p.nome||(p.tipo===2?"Desconhecido":"Não registrado no histórico")), (p.tipo>=2?"Motivo do bloqueio: ":"Evento: ")+motivos[p.tipo],"Data e hora: "+new Date(p.timestamp*1000).toLocaleString("pt-BR")];
+ for(const texto of linhas){const div=document.createElement("div");div.textContent=texto;tip.append(div);}
+ tip.hidden=false; const frame=canvas.parentElement.getBoundingClientRect();
+ tip.style.left=Math.max(4,Math.min(ev.clientX-frame.left+12,frame.width-tip.offsetWidth-4))+"px";
+ tip.style.top=Math.max(4,ev.clientY-frame.top-tip.offsetHeight-10)+"px";
+ }
+ canvas.addEventListener("pointermove",mostrar);canvas.addEventListener("click",mostrar);canvas.addEventListener("pointerleave",()=>tip.hidden=true);
+ function desenhar(){
+ if(!dados)return; const janela=Number(zoom.value), W=canvas.width,H=canvas.height,L=155,R=W-24;
+ ctx.clearRect(0,0,W,H);ctx.font="14px sans-serif";pontos=[];
+ const nomes=["Chaves vinculadas","Acessos permitidos","Acessos bloqueados"];
+ for(let k=0;k<3;k++){let y=45+k*70;ctx.fillStyle=cores[k];ctx.fillText(nomes[k],8,y+5);ctx.strokeStyle="#c9ded9";ctx.beginPath();ctx.moveTo(L,y);ctx.lineTo(R,y);ctx.stroke();}
+ for(let k=0;k<=6;k++){let x=L+(R-L)*k/6;ctx.strokeStyle="#dce8e6";ctx.beginPath();ctx.moveTo(x,15);ctx.lineTo(x,H-35);ctx.stroke();ctx.fillStyle="#536e72";ctx.textAlign=k===0?"left":k===6?"right":"center";ctx.fillText(new Date((dados.agora-janela+k*janela/6)*1000).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}),x,H-12);}ctx.textAlign="left";
+ for(const [timestamp,tipo,nome] of dados.eventos){if(timestamp<dados.agora-janela)continue;let k=Math.min(tipo,2),x=L+(R-L)*(timestamp-dados.agora+janela)/janela,base=45+k*70,y=base;
+ const offsets=[0,-15,15,-30,30];let livre=false;
+ for(let dx of [0,-15,15,-30,30,-45,45,-60,60]){for(let dy of offsets){let xx=Math.max(L+7,Math.min(R-7,x+dx)),yy=base+dy;if(!pontos.some(p=>Math.hypot(p.x-xx,p.y-yy)<14)){x=xx;y=yy;livre=true;break;}}if(livre)break;}
+ ctx.fillStyle=cores[k];ctx.strokeStyle="#fff";ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(x,y,6,0,Math.PI*2);ctx.fill();ctx.stroke();pontos.push({x,y,timestamp,tipo,nome});}
+ }
+ zoom.addEventListener("change",()=>{tip.hidden=true;desenhar();});
+ async function atualizar(){if(ocupado)return;ocupado=true;try{const r=await fetchAdministrativo("/api/historico-nfc",{cache:"no-store",signal:AbortSignal.timeout(8000)});if(!r.ok)throw Error();const d=await r.json();if(!d.disponivel||!d.horarioConfiavel){msg.textContent="Histórico indisponível ou relógio não sincronizado.";return;}dados=d;const totais=[0,0,0];for(const ev of d.eventos)totais[Math.min(ev[1],2)]++;["nfcLinked","nfcAllowed","nfcDenied"].forEach((id,k)=>document.getElementById(id).textContent=totais[k]);msg.textContent=(d.completo?"Eventos registrados nas últimas 24 horas.":"Histórico parcial.")+" Pontos próximos podem ser deslocados visualmente; consulte o horário exato.";desenhar();}catch(e){msg.textContent="Não foi possível consultar o histórico NFC.";}finally{ocupado=false;}}
+ atualizar();setInterval(atualizar,15000);
 })();

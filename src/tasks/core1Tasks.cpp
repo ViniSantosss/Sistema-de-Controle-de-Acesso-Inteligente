@@ -17,7 +17,7 @@ void processarCartao(const String& uid) {
     String tipoAcesso;
     String dataExpiracao;
     const auto resultado = processarLeituraNFC(uid, nomeUsuario, tipoAcesso, dataExpiracao);
-    registrarEventoNFC(resultado);
+    registrarEventoNFC(resultado, nomeUsuario);
     switch (resultado) {
         case ResultadoLeituraNFC::CHAVE_VINCULADA:
             registrarLog(LogLevel::INFO, "Chave NFC vinculada com sucesso.");

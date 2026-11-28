@@ -833,3 +833,7 @@ h2 { margin-bottom: 0; font-size: 19px; font-weight: 620; }
 .nfc-history-totals span { flex:1 1 140px; padding:10px; border:1px solid #c9ded9; border-radius:8px; }
 #nfcHistoryChart { width:100%; height:auto; cursor:crosshair; }
 #nfcBlockedDetails { max-height:240px; overflow:auto; }
+
+.nfc-chart-frame { position:relative; border:1px solid #c9ded9; border-radius:8px; padding:8px; margin-top:12px; }
+#nfcTooltip { position:absolute; z-index:5; background:#fff; color:#193c40; border:1px solid #c9ded9; border-radius:8px; padding:10px; box-shadow:0 4px 14px #0002; font-size:13px; pointer-events:none; max-width:90%; }
+#nfcTooltip[hidden] { display:none; }
