@@ -72,7 +72,8 @@
             <p>Wi-Fi: <span id="wifiStatus">--</span></p>
             <p>Rede conectada: <span id="wifiSsid">--</span></p>
             <p>IP do ESP32: <span id="ip">--</span></p>
-            <button type="button" id="ativarWifiAP">Ativar ponto de acesso</button>
+            <p id="wifiAPStatus" role="status">Consultando ponto de acesso...</p>
+            <button type="button" id="ativarWifiAP" disabled>Ativar ponto de acesso</button>
             <p>Conecte-se à rede Controle-Acesso-Config com a senha administrativa e acesse 192.168.4.1. Entre novamente com sua conta.</p>
             <form id="wifiConfigForm" class="settings-form">
                 <label for="novoSSID">Nova rede Wi-Fi</label>

@@ -822,3 +822,9 @@ h2 { margin-bottom: 0; font-size: 19px; font-weight: 620; }
 .nfc-feedback[data-estado="error"] p { color: #a93632; }
 .nfc-feedback[data-estado="success"] { background: #e5f5ed; }
 .nfc-feedback button { margin: 10px 6px 0 0; }
+
+#ativarWifiAP[hidden] { display: none !important; }
+#wifiConfigMessage { padding: 12px; border-radius: 8px; background: #f5faf9; border: 1px solid #c9ded9; margin-top: 12px; }
+#wifiConfigMessage[data-estado="testing"] { color: #80551b; background: #fff8e9; }
+#wifiConfigMessage[data-estado="success"] { color: #24594e; background: #e5f5ed; }
+#wifiConfigMessage[data-estado="error"] { color: #a93632; background: #fff2f1; }

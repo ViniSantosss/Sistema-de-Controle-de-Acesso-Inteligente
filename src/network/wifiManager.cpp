@@ -10,6 +10,8 @@ static String rede, senha;
 static uint32_t desconectadoDesde;
 static bool apAtivo = false;
 static bool testeAtivo = false;
+static bool testePendente = false;
+static uint32_t inicioPendente = 0;
 static String novaRede, novaSenha;
 static uint32_t inicioTeste;
 static bool ativacaoPendente = false;
@@ -19,7 +21,7 @@ static uint32_t inicioEncerramento;
 static String estado = "idle", mensagemWifi = "Nenhum teste realizado.";
 
 static bool ativarAP() {
-    if (apAtivo) return true;
+    if (apAtivo && (WiFi.getMode() & WIFI_AP)) return true;
     String chave = ESP32_PASSWORD;
     if (chave.length() < 8 || chave.length() > 63) {
         Serial.println("AP indisponivel: senha administrativa precisa ter 8 a 63 caracteres.");
@@ -42,6 +44,7 @@ static void retornarAoAP() {
     WiFi.setAutoReconnect(false);
     WiFi.disconnect(false, false);
     WiFi.mode(WIFI_AP);
+    apAtivo = WiFi.softAP("Controle-Acesso-Config", ESP32_PASSWORD);
     Serial.println("AP mantido para nova configuracao.");
 }
 
@@ -67,6 +70,16 @@ void iniciarWiFi() {
 }
 
 void atualizarModoAP() {
+    if (testePendente) {
+        if (millis() - inicioPendente < 1500) return;
+        testePendente = false;
+        WiFi.setAutoReconnect(false);
+        WiFi.mode(WIFI_AP_STA);
+        WiFi.disconnect(false, false);
+        WiFi.begin(novaRede.c_str(), novaSenha.isEmpty() ? nullptr : novaSenha.c_str());
+        inicioTeste = millis();
+        testeAtivo = true;
+    }
     if (ativacaoPendente && millis() - inicioAtivacao >= 1500) {
         ativacaoPendente = false;
         if (ativarAP()) { estado = "ap"; mensagemWifi = "AP ativo. Acesse 192.168.4.1."; }
@@ -140,6 +153,8 @@ void configurarRotasWiFi(WebServer& server) {
             server.send(400, "application/json", "{\"erro\":\"Senha administrativa invalida para AP.\"}");
             return;
         }
+        estado = "activating";
+        mensagemWifi = "Ativando ponto de acesso.";
         ativacaoPendente = true;
         inicioAtivacao = millis();
         server.send(202, "application/json", "{\"mensagem\":\"AP sera ativado. Conecte-se a Controle-Acesso-Config.\"}");
@@ -147,9 +162,14 @@ void configurarRotasWiFi(WebServer& server) {
     server.on("/api/wifi/config/status", HTTP_GET, [&server]() {
         if (!exigirSessaoAdministrativa(server)) return;
         JsonDocument doc;
-        doc["estado"] = estado;
-        doc["mensagem"] = mensagemWifi;
-        doc["apAtivo"] = apAtivo;
+        const bool apReal = (WiFi.getMode() & WIFI_AP) != 0;
+        doc["estado"] = estado == "idle" && apReal ? String("ap") : estado;
+        doc["mensagem"] = estado == "idle" && apReal ? String("AP ativo. Configure uma nova rede.") : mensagemWifi;
+        doc["apAtivo"] = apReal;
+        doc["ocupado"] = testePendente || testeAtivo || ativacaoPendente;
+        doc["conectado"] = WiFi.status() == WL_CONNECTED;
+        doc["ssid"] = WiFi.status() == WL_CONNECTED ? WiFi.SSID() : String("");
+        doc["segundos"] = testeAtivo ? max(0L, 30L - (long)((millis() - inicioTeste) / 1000)) : 30L;
         doc["ip"] = WiFi.status() == WL_CONNECTED ? WiFi.localIP().toString() : String("");
         String resposta;
         serializeJson(doc, resposta);
@@ -158,7 +178,7 @@ void configurarRotasWiFi(WebServer& server) {
     });
     server.on("/api/wifi/config", HTTP_POST, [&server]() {
         if (!exigirSessaoAdministrativa(server)) return;
-        if (!apAtivo || testeAtivo) {
+        if (!(WiFi.getMode() & WIFI_AP) || testeAtivo || testePendente) {
             server.send(409, "application/json", "{\"erro\":\"Ative o AP e aguarde o teste anterior.\"}");
             return;
         }
@@ -178,12 +198,9 @@ void configurarRotasWiFi(WebServer& server) {
         mensagemWifi = "Testando nova rede. Aguarde ate 30 segundos.";
         novaRede = s;
         novaSenha = p;
-        server.send(202, "application/json", "{\"mensagem\":\"Testando nova rede. Aguarde ate 30 segundos.\"}");
-        WiFi.setAutoReconnect(false);
-        WiFi.mode(WIFI_AP_STA);
-        WiFi.disconnect(false, false);
-        WiFi.begin(novaRede.c_str(), novaSenha.isEmpty() ? nullptr : novaSenha.c_str());
-        inicioTeste = millis();
-        testeAtivo = true;
+        apAtivo = true;
+        testePendente = true;
+        inicioPendente = millis();
+        server.send(202, "application/json", "{\"mensagem\":\"Credenciais recebidas. Iniciando teste de conexao.\"}");
     });
 }
