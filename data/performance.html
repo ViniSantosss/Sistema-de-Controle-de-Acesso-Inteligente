@@ -138,6 +138,15 @@
                 ></canvas>
             </div>
         </section>
+        <section class="page-section sensor-history-section">
+            <h3>Histórico do sensor NFC</h3>
+            <p>Eventos das últimas 24 horas. Selecione um ponto para consultar o horário e o motivo.</p>
+            <p id="nfcHistoryMessage" role="status" aria-live="polite">Carregando histórico...</p>
+            <div class="nfc-history-totals"><span>Chaves vinculadas: <strong id="nfcLinked">--</strong></span><span>Acessos permitidos: <strong id="nfcAllowed">--</strong></span><span>Acessos bloqueados: <strong id="nfcDenied">--</strong></span></div>
+            <div class="sensor-chart-wrap"><canvas id="nfcHistoryChart" width="960" height="260" role="img" aria-label="Eventos NFC nas últimas 24 horas"></canvas></div>
+            <p id="nfcPointDetail" role="status" aria-live="polite"></p>
+            <div id="nfcBlockedDetails"></div>
+        </section>
     </main>
 
     <script src="/js/app.js"></script>

@@ -18,6 +18,7 @@
 #include "nfc/nfcManager.h"
 #include "hardware/doorLock.h"
 #include "sensors/doorHistory.h"
+#include "sensors/nfcHistory.h"
 #include "sensors/sensorConfig.h"
 
 #include "tasks/core0Tasks.h"
@@ -89,6 +90,7 @@ void setup() {
     }
 
     inicializarHistoricoPorta();
+    inicializarHistoricoNFC();
     inicializarSensorConfig();
     inicializarNFC();
 
@@ -125,6 +127,7 @@ void loop() {
     if (agora - ultimoHistorico >= 100) {
         ultimoHistorico = agora;
         processarHistoricoPortaPendente();
+        processarHistoricoNFCPendente();
     }
 
     if (agora - ultimoWiFi >= 1000) {

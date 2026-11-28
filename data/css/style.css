@@ -828,3 +828,8 @@ h2 { margin-bottom: 0; font-size: 19px; font-weight: 620; }
 #wifiConfigMessage[data-estado="testing"] { color: #80551b; background: #fff8e9; }
 #wifiConfigMessage[data-estado="success"] { color: #24594e; background: #e5f5ed; }
 #wifiConfigMessage[data-estado="error"] { color: #a93632; background: #fff2f1; }
+
+.nfc-history-totals { display:flex; flex-wrap:wrap; gap:12px; margin:12px 0; }
+.nfc-history-totals span { flex:1 1 140px; padding:10px; border:1px solid #c9ded9; border-radius:8px; }
+#nfcHistoryChart { width:100%; height:auto; cursor:crosshair; }
+#nfcBlockedDetails { max-height:240px; overflow:auto; }

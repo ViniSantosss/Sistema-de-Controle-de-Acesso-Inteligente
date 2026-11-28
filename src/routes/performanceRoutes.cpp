@@ -1,6 +1,7 @@
 #include "routes/performanceRoutes.h"
 #include "routes/authRoutes.h"
 #include "sensors/doorHistory.h"
+#include "sensors/nfcHistory.h"
 
 #include <LittleFS.h>
 
@@ -88,6 +89,11 @@ void inicializarMonitorPerformance() {
 }
 
 void configurarRotasPerformance(WebServer& server) {
+    server.on("/api/historico-nfc", HTTP_GET, [&server]() {
+        if (!exigirSessaoAdministrativa(server)) return;
+        server.sendHeader("Cache-Control", "no-store");
+        server.send(200, "application/json", obterHistoricoNFCJson());
+    });
     server.on("/api/historico-sensor", HTTP_GET, [&server]() {
         if (!exigirSessaoAdministrativa(server)) {
             return;

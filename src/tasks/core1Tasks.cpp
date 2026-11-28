@@ -5,6 +5,7 @@
 #include <freertos/task.h>
 
 #include "nfc/nfcManager.h"
+#include "sensors/nfcHistory.h"
 #include "routes/userRoutes.h"
 #include "system/systemLogger.h"
 #include "telegram/telegramBot.h"
@@ -15,7 +16,9 @@ void processarCartao(const String& uid) {
     String nomeUsuario;
     String tipoAcesso;
     String dataExpiracao;
-    switch (processarLeituraNFC(uid, nomeUsuario, tipoAcesso, dataExpiracao)) {
+    const auto resultado = processarLeituraNFC(uid, nomeUsuario, tipoAcesso, dataExpiracao);
+    registrarEventoNFC(resultado);
+    switch (resultado) {
         case ResultadoLeituraNFC::CHAVE_VINCULADA:
             registrarLog(LogLevel::INFO, "Chave NFC vinculada com sucesso.");
             notificarChaveNFCVinculada(nomeUsuario);
