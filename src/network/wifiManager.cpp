@@ -20,10 +20,24 @@ static bool ativarAP() {
         Serial.println("AP indisponivel: senha administrativa precisa ter 8 a 63 caracteres.");
         return false;
     }
-    WiFi.mode(WIFI_AP_STA);
+    WiFi.setAutoReconnect(false);
+    WiFi.disconnect(false, false);
+    WiFi.mode(WIFI_AP);
     apAtivo = WiFi.softAP("Controle-Acesso-Config", chave.c_str());
     if (apAtivo) Serial.println("AP de configuracao: 192.168.4.1");
+    if (!apAtivo) {
+        WiFi.mode(WIFI_STA);
+        WiFi.setAutoReconnect(true);
+        WiFi.begin(rede.c_str(), senha.isEmpty() ? nullptr : senha.c_str());
+    }
     return apAtivo;
+}
+
+static void retornarAoAP() {
+    WiFi.setAutoReconnect(false);
+    WiFi.disconnect(false, false);
+    WiFi.mode(WIFI_AP);
+    Serial.println("AP mantido para nova configuracao.");
 }
 
 void iniciarWiFi() {
@@ -71,14 +85,15 @@ void atualizarModoAP() {
                 WiFi.mode(WIFI_STA);
                 apAtivo = false;
             } else {
-                WiFi.begin(rede.c_str(), senha.isEmpty() ? nullptr : senha.c_str());
+                retornarAoAP();
+                Serial.println("Falha ao salvar credenciais.");
             }
         } else if (millis() - inicioTeste >= 30000) {
             testeAtivo = false;
-            WiFi.begin(rede.c_str(), senha.isEmpty() ? nullptr : senha.c_str());
-            Serial.println("Falha na nova rede; restaurando rede anterior.");
+            retornarAoAP();
+            Serial.println("Falha na nova rede; configure novamente pelo AP.");
         }
-        if (!testeAtivo) { novaSenha = ""; WiFi.setAutoReconnect(true); }
+        if (!testeAtivo) { novaSenha = ""; WiFi.setAutoReconnect(!apAtivo); }
         return;
     }
     if (WiFi.status() == WL_CONNECTED) desconectadoDesde = millis();
@@ -118,6 +133,7 @@ void configurarRotasWiFi(WebServer& server) {
         novaSenha = p;
         server.send(202, "application/json", "{\"mensagem\":\"Testando nova rede. Aguarde ate 30 segundos.\"}");
         WiFi.setAutoReconnect(false);
+        WiFi.mode(WIFI_AP_STA);
         WiFi.disconnect(false, false);
         WiFi.begin(novaRede.c_str(), novaSenha.isEmpty() ? nullptr : novaSenha.c_str());
         inicioTeste = millis();
