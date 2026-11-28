@@ -837,3 +837,9 @@ h2 { margin-bottom: 0; font-size: 19px; font-weight: 620; }
 .nfc-chart-frame { position:relative; border:1px solid #c9ded9; border-radius:8px; padding:8px; margin-top:12px; }
 #nfcTooltip { position:absolute; z-index:5; background:#fff; color:#193c40; border:1px solid #c9ded9; border-radius:8px; padding:10px; box-shadow:0 4px 14px #0002; font-size:13px; pointer-events:none; max-width:90%; }
 #nfcTooltip[hidden] { display:none; }
+
+.porta-controle { display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; }
+#portaEstado { display:block; font-size:22px; margin-top:6px; color:#536e72; }
+#portaEstado[data-estado="open"] { color:#a93632; }
+#portaEstado[data-estado="closed"] { color:#278a70; }
+#portaAbrir { width:auto; min-width:140px; }

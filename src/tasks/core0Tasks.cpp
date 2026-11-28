@@ -12,7 +12,10 @@
 #include <time.h>
 
 // verifica se a porta está aberta ou fechada, com base no sensor magnético
-static volatile bool estadoPortaAberta = false;
+#include <atomic>
+static std::atomic<bool> estadoPortaAberta{false};
+static std::atomic<bool> sensorPronto{false};
+bool estadoPortaDisponivel() { return sensorPronto.load(); }
 
 // looping que verifica se a porta está aberta ou fechada
 
@@ -54,6 +57,7 @@ static void tarefaCore0(void* parametro) {
             if (!estadoConfirmado || estadoPortaAberta != novoEstado) {
                 estadoPortaAberta = novoEstado;
                 estadoConfirmado = true;
+                sensorPronto.store(true);
                 estadoRegistrado = false;
             }
 

@@ -49,18 +49,27 @@ void inicializarTranca() {
 #endif
 }
 
-void liberarTranca() {
+void liberarTranca() { (void)solicitarLiberacaoTranca(); }
+
+bool solicitarLiberacaoTranca() {
 #ifdef RELE_TRANCA_NIVEL_ATIVO
     const std::lock_guard<std::mutex> acesso(mutexTranca);
     if (!trancaHabilitada || pulsoEmAndamento) {
-        return;
+        return false;
     }
     if (esp_timer_start_once(temporizador, PULSO_TRANCA_US) != ESP_OK) {
         Serial.println("Falha ao iniciar o pulso da tranca.");
-        return;
+        return false;
     }
-    gpio_set_level(PINO_TRANCA, RELE_TRANCA_NIVEL_ATIVO);
+    if (gpio_set_level(PINO_TRANCA, RELE_TRANCA_NIVEL_ATIVO) != ESP_OK) {
+        esp_timer_stop(temporizador);
+        gpio_set_level(PINO_TRANCA, NIVEL_INATIVO);
+        return false;
+    }
     pulsoEmAndamento = true;
+    return true;
+#else
+    return false;
 #endif
 }
 

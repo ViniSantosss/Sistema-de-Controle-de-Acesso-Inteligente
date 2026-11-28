@@ -1118,3 +1118,47 @@ if (sensorConfigForm) {
  async function atualizar(){if(ocupado)return;ocupado=true;try{const r=await fetchAdministrativo("/api/historico-nfc",{cache:"no-store",signal:AbortSignal.timeout(8000)});if(!r.ok)throw Error();const d=await r.json();if(!d.disponivel||!d.horarioConfiavel){msg.textContent="Histórico indisponível ou relógio não sincronizado.";return;}dados=d;const totais=[0,0,0];for(const ev of d.eventos)totais[Math.min(ev[1],2)]++;["nfcLinked","nfcAllowed","nfcDenied"].forEach((id,k)=>document.getElementById(id).textContent=totais[k]);msg.textContent=(d.completo?"Eventos registrados nas últimas 24 horas.":"Histórico parcial.")+" Pontos próximos podem ser deslocados visualmente; consulte o horário exato.";desenhar();}catch(e){msg.textContent="Não foi possível consultar o histórico NFC.";}finally{ocupado=false;}}
  atualizar();setInterval(atualizar,15000);
 })();
+
+(() => {
+    const estado = document.getElementById("portaEstado");
+    if (!estado) return;
+    const botao = document.getElementById("portaAbrir");
+    const mensagem = document.getElementById("portaMensagem");
+    let consultando = false, enviando = false, fechada = false, bloqueadoAte = 0;
+    function atualizarBotao() {
+        botao.disabled = enviando || !fechada || Date.now() < bloqueadoAte;
+    }
+    async function consultar() {
+        if (consultando || enviando) return;
+        consultando = true;
+        try {
+            const r = await fetchAdministrativo("/api/porta", {cache:"no-store", signal:AbortSignal.timeout(4000)});
+            if (!r.ok) throw Error();
+            const d = await r.json();
+            fechada = d.disponivel === true && d.aberta === false;
+            estado.textContent = !d.disponivel ? "Sensor indisponível" : d.aberta ? "Aberta" : "Fechada";
+            estado.dataset.estado = !d.disponivel ? "unknown" : d.aberta ? "open" : "closed";
+        } catch(e) {
+            fechada = false;
+            estado.textContent = "Sem comunicação";
+            estado.dataset.estado = "unknown";
+        } finally { consultando = false; atualizarBotao(); }
+    }
+    botao.addEventListener("click", async () => {
+        if (botao.disabled) return;
+        enviando = true; atualizarBotao();
+        mensagem.textContent = "Solicitando liberação da tranca...";
+        try {
+            const r = await fetchAdministrativo("/api/porta/abrir", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({confirmar:true}),signal:AbortSignal.timeout(5000)});
+            const d = await r.json();
+            if (!r.ok) throw Error(d.erro || "Solicitação recusada.");
+            mensagem.textContent = "Tranca liberada por 3 segundos. O sensor indica se a porta foi aberta.";
+        } catch(e) {
+            mensagem.textContent = "Não foi possível confirmar a liberação: " + e.message;
+        } finally {
+            bloqueadoAte = Date.now() + 3000;
+            enviando = false; fechada = false; atualizarBotao(); consultar();
+        }
+    });
+    consultar(); setInterval(consultar, 2000);
+})();
