@@ -288,6 +288,7 @@ async function editarUsuario(id) {
 }
 
 let vinculacaoEmCurso = false;
+let temporizadorFeedbackNFC;
 async function atribuirChaveNFC(id, substituir) {
     if (vinculacaoEmCurso) return;
     vinculacaoEmCurso = true;
@@ -295,6 +296,7 @@ async function atribuirChaveNFC(id, substituir) {
     const mensagem = document.getElementById("nfcFeedbackMessage");
     const confirmar = document.getElementById("nfcConfirmar");
     const cancelar = document.getElementById("nfcCancelar");
+    clearTimeout(temporizadorFeedbackNFC);
     painel.hidden = false;
     painel.dataset.estado = "waiting";
     painel.scrollIntoView({block: "nearest", behavior: "smooth"});
@@ -345,6 +347,9 @@ async function atribuirChaveNFC(id, substituir) {
     } finally {
         confirmar.hidden = cancelar.hidden = true;
         vinculacaoEmCurso = false;
+        if (painel.dataset.estado === "success") {
+            temporizadorFeedbackNFC = setTimeout(() => { painel.hidden = true; }, 5000);
+        }
     }
 }
 
