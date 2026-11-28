@@ -775,3 +775,42 @@ h2 { margin-bottom: 0; font-size: 19px; font-weight: 620; }
 #wifiConfigForm button {
     justify-self: start;
 }
+
+/* Layout responsivo da pagina de usuarios */
+.page-content.users-page { width: min(calc(100% - 48px), 1120px); }
+.users-page .users-table-wrap { overflow: visible; }
+.users-page .users-table { min-width: 0; table-layout: fixed; }
+.users-page .users-table th, .users-page .users-table td { overflow-wrap: anywhere; vertical-align: middle; padding: 12px 8px; }
+.users-page .users-table th:nth-child(1) { width: 17%; }
+.users-page .users-table th:nth-child(2) { width: 17%; }
+.users-page .users-table th:nth-child(3) { width: 12%; }
+.users-page .users-table th:nth-child(4) { width: 17%; }
+.users-page .users-table th:nth-child(5) { width: 12%; }
+.users-page .users-table th:nth-child(6) { width: 25%; }
+.users-page .user-actions-cell, .users-page .user-actions { min-width: 0; }
+.users-page .user-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.users-page .user-actions button {
+    min-height: 36px; padding: 7px 6px; border-radius: 7px;
+    font-size: 12px; font-weight: 600; line-height: 1.25;
+    border: 1px solid #c9ded9; background: #f5faf9; color: #24594e;
+    box-shadow: none; text-shadow: none; white-space: normal; overflow-wrap: anywhere;
+}
+.users-page .user-actions .button-key { background: #278a70; color: #fff; border-color: #278a70; }
+.users-page .user-actions .button-disable { background: #fff8e9; color: #80551b; border-color: #ead9b5; }
+.users-page .user-actions .button-delete { background: #fff2f1; color: #a93632; border-color: #edc6c3; }
+.users-page .user-actions button:hover:not(:disabled) { filter: brightness(.94); transform: none; box-shadow: none; }
+@media (max-width: 900px) {
+    .page-content.users-page { width: min(calc(100% - 32px), 760px); }
+    .users-page .users-table, .users-page .users-table tbody { display: block; }
+    .users-page .users-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .users-page .users-table tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 16px; margin-bottom: 10px; border: 1px solid var(--line); border-radius: 10px; background: rgba(255,255,255,.4); }
+    .users-page .users-table tbody tr:last-child { margin-bottom: 0; }
+    .users-page .users-table td { display: block; padding: 0; border: 0; min-width: 0; }
+    .users-page .users-table td[data-label]::before { content: attr(data-label); display: block; font-size: 11px; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
+    .users-page .users-table td:first-child { grid-column: 1 / -1; font-size: 15px; font-weight: 650; }
+    .users-page .users-table td.user-actions-cell, .users-page .users-table td[colspan] { grid-column: 1 / -1; }
+    .users-page .user-actions { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 480px) {
+    .users-page .user-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

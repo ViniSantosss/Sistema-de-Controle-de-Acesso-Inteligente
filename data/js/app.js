@@ -186,24 +186,25 @@ async function carregarUsuarios() {
                     : "Ativo";
 
             linha.innerHTML = `
-                <td>${nome}</td>
+                <td data-label="Nome">${nome}</td>
 
-                <td>${credencial}</td>
+                <td data-label="Credencial">${credencial}</td>
 
-                <td>${tipoAcesso}</td>
+                <td data-label="Acesso">${tipoAcesso}</td>
 
-                <td>${validade}</td>
+                <td data-label="Validade">${validade}</td>
 
-                <td>
+                <td data-label="Status">
                     <span class="${usuario.expirado ? "user-expired" : ""}">
                         ${statusUsuario}
                     </span>
                 </td>
 
-                <td class="user-actions-cell">
+                <td class="user-actions-cell" data-label="Ações">
                     <div class="user-actions">
                         <button
                             type="button"
+                            class="button-edit"
                             onclick="editarUsuario(${usuario.id})"
                         >
                             Editar
@@ -214,6 +215,7 @@ async function carregarUsuarios() {
             ? `
                 <button
                     type="button"
+                    class="button-key"
                     onclick="atribuirChaveNFC(${usuario.id})"
                 >
                     Atribuir chave
@@ -221,6 +223,7 @@ async function carregarUsuarios() {
 
                 <button
                     type="button"
+                    class="button-disable"
                     onclick="desativarUsuario(${usuario.id})"
                 >
                     Desativar
