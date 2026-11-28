@@ -79,9 +79,9 @@
                 <input id="novoSSID" maxlength="32" required>
                 <label for="novaSenhaWifi">Senha da rede</label>
                 <input id="novaSenhaWifi" type="password" minlength="8" maxlength="63" placeholder="Deixe vazio para redes sem senha">
-                <button type="submit">Salvar e conectar</button>
+                <button type="submit" disabled>Salvar e conectar</button>
             </form>
-            <p id="wifiConfigMessage" role="status"></p>
+            <p id="wifiConfigMessage" role="status" aria-live="polite">Consultando estado da configuração Wi-Fi...</p>
         </section>
 
         <section class="page-section">

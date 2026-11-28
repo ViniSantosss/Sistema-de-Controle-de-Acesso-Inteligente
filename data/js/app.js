@@ -945,31 +945,62 @@ if (
 const wifiConfigForm = document.getElementById("wifiConfigForm");
 if (wifiConfigForm) {
     const mensagem = document.getElementById("wifiConfigMessage");
+    const botao = wifiConfigForm.querySelector("button");
+    const ativar = document.getElementById("ativarWifiAP");
+    let consultando = false;
+    let enviando = false;
+    function mostrarWifi(texto, estado) {
+        mensagem.textContent = texto;
+        mensagem.style.color = estado === "error" ? "#dc2626" : estado === "success" ? "#16a34a" : "";
+    }
+    async function consultarWifi() {
+        if (consultando || enviando) return;
+        consultando = true;
+        try {
+            const resposta = await fetchAdministrativo("/api/wifi/config/status", {cache: "no-store", signal: AbortSignal.timeout(5000)});
+            if (!resposta.ok) throw new Error("Falha ao consultar estado.");
+            const dados = await resposta.json();
+            botao.disabled = !dados.apAtivo || dados.estado === "testing";
+            ativar.disabled = dados.apAtivo;
+            mostrarWifi(dados.mensagem + (dados.estado === "success" && dados.apAtivo ? " O AP será desligado em até 60 segundos. Conecte-se à nova rede e acesse o IP informado." : ""), dados.estado);
+        } catch (erro) {
+            mostrarWifi("Comunicação interrompida. Reconecte-se ao AP e aguarde a atualização do estado.", "error");
+        } finally { consultando = false; }
+    }
     async function enviarConfigWifi(url, dados) {
+        enviando = true;
         try {
             const resposta = await fetchAdministrativo(url, {
                 method: "POST",
                 headers: {"Content-Type": "application/json"},
-                body: JSON.stringify(dados)
+                body: JSON.stringify(dados),
+                signal: AbortSignal.timeout(8000)
             });
             const resultado = await resposta.json();
             if (!resposta.ok) throw new Error(resultado.erro);
-            mensagem.textContent = resultado.mensagem;
+            mostrarWifi(resultado.mensagem, "testing");
+            return true;
         } catch (erro) {
-            mensagem.textContent = erro.message;
-        }
+            mostrarWifi(erro.message, "error");
+            return false;
+        } finally { enviando = false; }
     }
-    document.getElementById("ativarWifiAP").addEventListener("click", () =>
-        enviarConfigWifi("/api/wifi/ap", {}));
+    ativar.addEventListener("click", async () => {
+        ativar.disabled = true;
+        if (!await enviarConfigWifi("/api/wifi/ap", {})) ativar.disabled = false;
+    });
     wifiConfigForm.addEventListener("submit", async evento => {
         evento.preventDefault();
+        botao.disabled = true;
         const senha = document.getElementById("novaSenhaWifi");
-        await enviarConfigWifi("/api/wifi/config", {
+        if (await enviarConfigWifi("/api/wifi/config", {
             ssid: document.getElementById("novoSSID").value,
             senha: senha.value
-        });
-        senha.value = "";
+        })) senha.value = "";
+        else botao.disabled = false;
     });
+    consultarWifi();
+    setInterval(consultarWifi, 2000);
 }
 
 const sensorConfigForm = document.getElementById("sensorConfigForm");

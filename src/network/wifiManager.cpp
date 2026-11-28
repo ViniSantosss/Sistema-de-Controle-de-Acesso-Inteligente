@@ -12,6 +12,11 @@ static bool apAtivo = false;
 static bool testeAtivo = false;
 static String novaRede, novaSenha;
 static uint32_t inicioTeste;
+static bool ativacaoPendente = false;
+static uint32_t inicioAtivacao;
+static bool encerramentoPendente = false;
+static uint32_t inicioEncerramento;
+static String estado = "idle", mensagemWifi = "Nenhum teste realizado.";
 
 static bool ativarAP() {
     if (apAtivo) return true;
@@ -62,6 +67,23 @@ void iniciarWiFi() {
 }
 
 void atualizarModoAP() {
+    if (ativacaoPendente && millis() - inicioAtivacao >= 1500) {
+        ativacaoPendente = false;
+        if (ativarAP()) { estado = "ap"; mensagemWifi = "AP ativo. Acesse 192.168.4.1."; }
+        else { estado = "error"; mensagemWifi = "Falha ao ativar AP."; }
+    }
+    if (encerramentoPendente && millis() - inicioEncerramento >= 60000) {
+        encerramentoPendente = false;
+        if (WiFi.status() == WL_CONNECTED) {
+            WiFi.softAPdisconnect(true);
+            WiFi.mode(WIFI_STA);
+            apAtivo = false;
+            WiFi.setAutoReconnect(true);
+        } else {
+            retornarAoAP();
+            estado = "error"; mensagemWifi = "Nova rede desconectada. Configure novamente.";
+        }
+    }
     if (testeAtivo) {
         if (WiFi.status() == WL_CONNECTED && WiFi.SSID() == novaRede) {
             JsonDocument doc;
@@ -81,16 +103,19 @@ void atualizarModoAP() {
                 senha = novaSenha;
                 Serial.print("Nova rede salva. IP: ");
                 Serial.println(WiFi.localIP());
-                WiFi.softAPdisconnect(true);
-                WiFi.mode(WIFI_STA);
-                apAtivo = false;
+                estado = "success";
+                mensagemWifi = "Rede conectada e salva. IP: " + WiFi.localIP().toString();
+                encerramentoPendente = true;
+                inicioEncerramento = millis();
             } else {
                 retornarAoAP();
+                estado = "error"; mensagemWifi = "Falha ao salvar credenciais. Tente novamente.";
                 Serial.println("Falha ao salvar credenciais.");
             }
         } else if (millis() - inicioTeste >= 30000) {
             testeAtivo = false;
             retornarAoAP();
+            estado = "error"; mensagemWifi = "Falha na conexao. Verifique SSID e senha e tente novamente.";
             Serial.println("Falha na nova rede; configure novamente pelo AP.");
         }
         if (!testeAtivo) { novaSenha = ""; WiFi.setAutoReconnect(!apAtivo); }
@@ -98,7 +123,7 @@ void atualizarModoAP() {
     }
     if (WiFi.status() == WL_CONNECTED) desconectadoDesde = millis();
     else if (!apAtivo && millis() - desconectadoDesde >= 30000) {
-        ativarAP();
+        if (ativarAP()) { estado = "ap"; mensagemWifi = "AP ativo. Configure uma nova rede."; }
         desconectadoDesde = millis();
     }
 }
@@ -106,11 +131,30 @@ void atualizarModoAP() {
 void configurarRotasWiFi(WebServer& server) {
     server.on("/api/wifi/ap", HTTP_POST, [&server]() {
         if (!exigirSessaoAdministrativa(server)) return;
-        if (!ativarAP()) {
-            server.send(500, "application/json", "{\"erro\":\"Falha ao ativar AP; verifique a senha administrativa.\"}");
+        if (apAtivo || ativacaoPendente) {
+            server.send(200, "application/json", "{\"mensagem\":\"AP ativo ou em ativacao. Acesse 192.168.4.1.\"}");
             return;
         }
-        server.send(200, "application/json", "{\"mensagem\":\"AP ativado.\"}");
+        String chave = ESP32_PASSWORD;
+        if (chave.length() < 8 || chave.length() > 63) {
+            server.send(400, "application/json", "{\"erro\":\"Senha administrativa invalida para AP.\"}");
+            return;
+        }
+        ativacaoPendente = true;
+        inicioAtivacao = millis();
+        server.send(202, "application/json", "{\"mensagem\":\"AP sera ativado. Conecte-se a Controle-Acesso-Config.\"}");
+    });
+    server.on("/api/wifi/config/status", HTTP_GET, [&server]() {
+        if (!exigirSessaoAdministrativa(server)) return;
+        JsonDocument doc;
+        doc["estado"] = estado;
+        doc["mensagem"] = mensagemWifi;
+        doc["apAtivo"] = apAtivo;
+        doc["ip"] = WiFi.status() == WL_CONNECTED ? WiFi.localIP().toString() : String("");
+        String resposta;
+        serializeJson(doc, resposta);
+        server.sendHeader("Cache-Control", "no-store");
+        server.send(200, "application/json", resposta);
     });
     server.on("/api/wifi/config", HTTP_POST, [&server]() {
         if (!exigirSessaoAdministrativa(server)) return;
@@ -129,6 +173,9 @@ void configurarRotasWiFi(WebServer& server) {
             server.send(400, "application/json", "{\"erro\":\"SSID ou senha invalidos.\"}");
             return;
         }
+        encerramentoPendente = false;
+        estado = "testing";
+        mensagemWifi = "Testando nova rede. Aguarde ate 30 segundos.";
         novaRede = s;
         novaSenha = p;
         server.send(202, "application/json", "{\"mensagem\":\"Testando nova rede. Aguarde ate 30 segundos.\"}");
