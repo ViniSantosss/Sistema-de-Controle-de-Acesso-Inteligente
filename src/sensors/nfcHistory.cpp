@@ -6,7 +6,7 @@
 #include <freertos/queue.h>
 #include <time.h>
 namespace {
-constexpr size_t LIMITE = 1024;
+constexpr size_t LIMITE = 256;
 constexpr int64_t JANELA = 86400;
 struct Evento { int64_t timestamp; uint8_t tipo; char nome[64]; };
 Evento eventos[LIMITE];
@@ -88,6 +88,7 @@ void processarHistoricoNFCPendente() {
     if (pendente && millis() - ultimaGravacao >= 1000) {
         ultimaGravacao = millis();
         if (salvar()) pendente = false;
+        else Serial.println("Historico NFC: falha ao persistir eventos.");
     }
 }
 String obterHistoricoNFCJson() {
