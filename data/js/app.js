@@ -1105,7 +1105,14 @@ if (sensorConfigForm) {
  for(const [timestamp,tipo,nome] of dados.eventos){if(timestamp<dados.agora-janela)continue;let k=Math.min(tipo,2),x=L+(R-L)*(timestamp-dados.agora+janela)/janela,base=45+k*70,y=base;
  const offsets=[0,-15,15,-30,30];let livre=false;
  for(let dx of [0,-15,15,-30,30,-45,45,-60,60]){for(let dy of offsets){let xx=Math.max(L+7,Math.min(R-7,x+dx)),yy=base+dy;if(!pontos.some(p=>Math.hypot(p.x-xx,p.y-yy)<14)){x=xx;y=yy;livre=true;break;}}if(livre)break;}
- ctx.fillStyle=cores[k];ctx.strokeStyle="#fff";ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(x,y,6,0,Math.PI*2);ctx.fill();ctx.stroke();pontos.push({x,y,timestamp,tipo,nome});}
+ pontos.push({x,y,timestamp,tipo,nome});}
+ for(let k=0;k<3;k++){
+ const serie=pontos.filter(p=>Math.min(p.tipo,2)===k).sort((a,b)=>a.timestamp-b.timestamp);
+ if(serie.length<2)continue;
+ ctx.strokeStyle=cores[k];ctx.lineWidth=2;ctx.lineJoin="round";ctx.beginPath();
+ serie.forEach((p,i)=>i===0?ctx.moveTo(p.x,p.y):ctx.lineTo(p.x,p.y));ctx.stroke();
+ }
+ for(const p of pontos){ctx.fillStyle=cores[Math.min(p.tipo,2)];ctx.strokeStyle="#fff";ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(p.x,p.y,6,0,Math.PI*2);ctx.fill();ctx.stroke();}
  }
  zoom.addEventListener("change",()=>{tip.hidden=true;desenhar();});
  async function atualizar(){if(ocupado)return;ocupado=true;try{const r=await fetchAdministrativo("/api/historico-nfc",{cache:"no-store",signal:AbortSignal.timeout(8000)});if(!r.ok)throw Error();const d=await r.json();if(!d.disponivel||!d.horarioConfiavel){msg.textContent="Histórico indisponível ou relógio não sincronizado.";return;}dados=d;const totais=[0,0,0];for(const ev of d.eventos)totais[Math.min(ev[1],2)]++;["nfcLinked","nfcAllowed","nfcDenied"].forEach((id,k)=>document.getElementById(id).textContent=totais[k]);msg.textContent=(d.completo?"Eventos registrados nas últimas 24 horas.":"Histórico parcial.")+" Pontos próximos podem ser deslocados visualmente; consulte o horário exato.";desenhar();}catch(e){msg.textContent="Não foi possível consultar o histórico NFC.";}finally{ocupado=false;}}

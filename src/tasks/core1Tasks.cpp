@@ -57,16 +57,29 @@ void processarCartao(const String& uid) {
 void tarefaCore1(void*) {
     String uid;
     bool aguardandoRemocaoCartao = false;
+    uint8_t leiturasAusentes = 0;
+    uint32_t inicioAusencia = 0;
+    constexpr uint32_t CONFIRMACAO_REMOCAO_MS = 1200;
 
     while (true) {
         const bool cartaoPresente = lerUID(uid);
-        if (!cartaoPresente) {
-            aguardandoRemocaoCartao = false;
-        } else if (!aguardandoRemocaoCartao) {
-            processarCartao(uid);
-            aguardandoRemocaoCartao = true;
+        if (cartaoPresente) {
+            leiturasAusentes = 0;
+            if (!aguardandoRemocaoCartao) {
+                aguardandoRemocaoCartao = true;
+                processarCartao(uid);
+            }
+        } else if (aguardandoRemocaoCartao) {
+            const uint32_t agora = millis();
+            if (leiturasAusentes == 0) inicioAusencia = agora;
+            if (leiturasAusentes < 3) ++leiturasAusentes;
+            if (leiturasAusentes >= 3 && agora - inicioAusencia >= CONFIRMACAO_REMOCAO_MS) {
+                aguardandoRemocaoCartao = false;
+                leiturasAusentes = 0;
+            }
         }
-        vTaskDelay(pdMS_TO_TICKS(obterSensorConfig().nfcIntervalo));
+        const TickType_t intervalo = pdMS_TO_TICKS(obterSensorConfig().nfcIntervalo);
+        vTaskDelay(intervalo > 0 ? intervalo : 1);
     }
 }
 
