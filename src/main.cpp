@@ -124,7 +124,7 @@ void loop() {
     server.handleClient();
     const uint32_t agora = millis();
 
-    if (agora - ultimoHistorico >= 100) {
+    if (agora - ultimoHistorico >= 1000) {
         ultimoHistorico = agora;
         processarHistoricoPortaPendente();
         processarHistoricoNFCPendente();
