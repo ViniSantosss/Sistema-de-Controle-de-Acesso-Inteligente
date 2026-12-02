@@ -15,6 +15,14 @@
 #include <atomic>
 static std::atomic<bool> estadoPortaAberta{false};
 static std::atomic<bool> sensorPronto{false};
+static TaskHandle_t taskSensorPorta = nullptr;
+
+// A ISR apenas sinaliza a task; debounce e persistencia ficam fora dela.
+static void IRAM_ATTR interrupcaoPorta() {
+    BaseType_t acordar = pdFALSE;
+    vTaskNotifyGiveFromISR(taskSensorPorta, &acordar);
+    if (acordar == pdTRUE) portYIELD_FROM_ISR();
+}
 bool estadoPortaDisponivel() { return sensorPronto.load(); }
 
 // looping que verifica se a porta está aberta ou fechada
@@ -28,6 +36,8 @@ bool portaEstaAberta() {
 // task que roda no core 0, responsável por ler o estado do sensor magnético da porta
 static void tarefaCore0(void* parametro) {
     pinMode(PIN_SENSOR_PORTA, INPUT_PULLUP);
+    taskSensorPorta = xTaskGetCurrentTaskHandle();
+    attachInterrupt(digitalPinToInterrupt(PIN_SENSOR_PORTA), interrupcaoPorta, CHANGE);
 
     bool leituraAnterior = digitalRead(PIN_SENSOR_PORTA);
     int leiturasIguais = 0;
@@ -80,7 +90,12 @@ static void tarefaCore0(void* parametro) {
         }
 
         // trava a task por um tempo e depois volta a ler o estado do sensor magnético da porta
-        vTaskDelay(pdMS_TO_TICKS(config.portaIntervalo) > 0 ? pdMS_TO_TICKS(config.portaIntervalo) : 1);
+        const TickType_t intervalo = pdMS_TO_TICKS(config.portaIntervalo) > 0 ? pdMS_TO_TICKS(config.portaIntervalo) : 1;
+        if (leiturasIguais < static_cast<int>(config.portaConfirmacao)) {
+            vTaskDelay(intervalo);
+        } else {
+            ulTaskNotifyTake(pdTRUE, intervalo);
+        }
     }
 }
 
